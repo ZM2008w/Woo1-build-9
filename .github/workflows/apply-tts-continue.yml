@@ -1,0 +1,297 @@
+# 朗读：退出帖子后不停止，进入新帖再点朗读就改读新帖内容
+# 改 TtsSpeaker.kt 和 FeedScreen.kt 两个文件，Actions 内置令牌自动提交
+# 跑完去 Actions → Build APK → Run workflow 出包
+name: 朗读跨帖继续
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    name: 朗读退出帖子继续并支持切换
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 修改源码
+        run: |
+          python3 - <<'PY'
+          import io, sys
+
+          def swap(path, old, new, tag):
+              s = io.open(path, encoding='utf-8').read()
+              if new == "":
+                  if old not in s:
+                      print('[already] ' + tag)
+                      return
+              elif new in s:
+                  print('[already] ' + tag)
+                  return
+              c = s.count(old)
+              if c != 1:
+                  print('[FAIL %d] %s' % (c, tag))
+                  sys.exit(1)
+              io.open(path, 'w', encoding='utf-8', newline='\n').write(s.replace(old, new, 1))
+              print('[ok] ' + tag)
+
+          # ===== 1. TtsSpeaker.kt：记住当前读的是哪一篇，支持打断旧的改读新的 =====
+          p_tts = 'app/src/main/java/com/example/c001apk/compose/util/TtsSpeaker.kt'
+          s_tts = io.open(p_tts, encoding='utf-8').read()
+          if 'currentKey' in s_tts:
+              print('[already] TtsSpeaker 支持跨帖继续与切换')
+          elif 'fun toggle(context: Context, text: String)' in s_tts:
+              io.open(p_tts, 'w', encoding='utf-8', newline='\n').write(r"""package com.example.c001apk.compose.util
+
+          import android.content.Context
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
+          import androidx.compose.runtime.getValue
+          import androidx.compose.runtime.mutableStateOf
+          import androidx.compose.runtime.setValue
+          import java.util.Locale
+
+          /**
+           * 系统 TTS 朗读（只用安卓自带引擎，不引第三方库）。
+           *
+           * 退出帖子不打断朗读，声音会一直读到结束；
+           * 进入另一篇帖子再点朗读，会打断旧的，改读新帖子的内容。
+           *
+           * 用法：TtsSpeaker.toggle(context, 文本, 这篇的标识)；
+           *      TtsSpeaker.isSpeaking / currentKey 供 Compose 观察，用来切换菜单文案。
+           */
+          object TtsSpeaker {
+
+              private var engine: TextToSpeech? = null
+              private var ready = false
+              private var pending: String? = null
+              private var pendingKey: String? = null
+              private var session = 0
+
+              /** 是否正在朗读 */
+              var isSpeaking by mutableStateOf(false)
+                  private set
+
+              /** 正在朗读的是哪一篇（帖子 id）；没在读就为 null */
+              var currentKey by mutableStateOf<String?>(null)
+                  private set
+
+              /**
+               * 同一篇：正在读就停。
+               * 不是同一篇（或没在读）：开始读这篇，原来在读的会被打断。
+               */
+              fun toggle(context: Context, text: String, key: String? = null) {
+                  if (isSpeaking && key != null && currentKey == key) {
+                      stop()
+                  } else {
+                      speak(context, text, key)
+                  }
+              }
+
+              fun speak(context: Context, text: String, key: String? = null) {
+                  val content = text.trim()
+                  if (content.isEmpty()) return
+                  currentKey = key
+                  if (engine == null) {
+                      pending = content
+                      pendingKey = key
+                      init(context.applicationContext)
+                      return
+                  }
+                  if (!ready) {
+                      pending = content
+                      pendingKey = key
+                      return
+                  }
+                  speakNow(content)
+              }
+
+              fun stop() {
+                  session++
+                  pending = null
+                  pendingKey = null
+                  currentKey = null
+                  isSpeaking = false
+                  runCatching { engine?.stop() }
+              }
+
+              private fun init(context: Context) {
+                  engine = TextToSpeech(context) { status ->
+                      if (status == TextToSpeech.SUCCESS) {
+                          ready = true
+                          runCatching {
+                              val result = engine?.setLanguage(Locale.SIMPLIFIED_CHINESE)
+                              if (result == TextToSpeech.LANG_MISSING_DATA ||
+                                  result == TextToSpeech.LANG_NOT_SUPPORTED
+                              ) {
+                                  engine?.setLanguage(Locale.getDefault())
+                              }
+                              engine?.setSpeechRate(1.0f)
+                              engine?.setOnUtteranceProgressListener(
+                                  object : UtteranceProgressListener() {
+                                      override fun onStart(utteranceId: String) {
+                                          if (utteranceId == session.toString()) isSpeaking = true
+                                      }
+
+                                      override fun onDone(utteranceId: String) {
+                                          if (utteranceId == session.toString()) {
+                                              isSpeaking = false
+                                              currentKey = null
+                                          }
+                                      }
+
+                                      @Deprecated("Deprecated in Java")
+                                      override fun onError(utteranceId: String) {
+                                          if (utteranceId == session.toString()) {
+                                              isSpeaking = false
+                                              currentKey = null
+                                          }
+                                      }
+
+                                      override fun onStop(utteranceId: String, interrupted: Boolean) {
+                                          if (utteranceId == session.toString()) {
+                                              isSpeaking = false
+                                              currentKey = null
+                                          }
+                                      }
+                                  }
+                              )
+                          }
+                          val queued = pending
+                          pending = null
+                          if (queued != null) {
+                              currentKey = pendingKey
+                              pendingKey = null
+                              speakNow(queued)
+                          }
+                      } else {
+                          ready = false
+                          pending = null
+                          pendingKey = null
+                          isSpeaking = false
+                          currentKey = null
+                      }
+                  }
+              }
+
+              private fun speakNow(text: String) {
+                  val id = (++session).toString()
+                  isSpeaking = true
+                  val result = runCatching {
+                      engine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+                  }.getOrNull()
+                  if (result != TextToSpeech.SUCCESS) {
+                      isSpeaking = false
+                      currentKey = null
+                  }
+              }
+          }
+          """)
+              print('[ok] TtsSpeaker 支持跨帖继续与切换')
+          else:
+              print('[FAIL] TtsSpeaker.kt 不是预期的版本')
+              sys.exit(1)
+
+          # ===== 2. FeedScreen.kt =====
+          p = 'app/src/main/java/com/example/c001apk/compose/ui/feed/FeedScreen.kt'
+
+          swap(p, """    // 离开这个帖子时停掉朗读，避免声音跟着跑到别的页面
+              DisposableEffect(Unit) {
+                  onDispose { TtsSpeaker.stop() }
+              }
+
+          """, "", "退出帖子不再停朗读")
+
+          swap(p, "import androidx.compose.runtime.DisposableEffect\n", "", "去掉不再用的 import")
+
+          swap(p, """    val articleList = remember(key1 = viewModel.feedState) { viewModel.articleList }
+          """, """    val articleList = remember(key1 = viewModel.feedState) { viewModel.articleList }
+
+              // 当前这篇帖子要朗读的文本：作者，标题。正文。退出帖子后朗读继续，进入新帖子点朗读会改读新的
+              val spokenText = remember(viewModel.feedState, articleList) {
+                  val feed = (viewModel.feedState as? LoadingState.Success)?.response
+                  // 只读正文，评论不读；长文帖的正文在 articleList 的分段里
+                  val articleBody = articleList
+                      ?.map { bean -> bean.message.orEmpty().richToString().trim() }
+                      ?.filter { it.isNotEmpty() }
+                      ?.joinToString("。")
+                      .orEmpty()
+                  val bodyText = if (!articleList.isNullOrEmpty()) {
+                      articleBody.ifEmpty { feed?.message?.richToString()?.trim().orEmpty() }
+                  } else {
+                      feed?.message?.richToString()?.trim().orEmpty()
+                  }
+                  buildString {
+                      val who = feed?.username?.trim().orEmpty()
+                      if (who.isNotEmpty()) append(who).append("，")
+                      val title = feed?.title?.trim().orEmpty()
+                      if (title.isNotEmpty()) append(title).append("。")
+                      append(bodyText)
+                  }
+              }
+          """, "抽出本篇朗读文本")
+
+          swap(p, """                            // 只读正文，评论不读；长文帖的正文在 articleList 的分段里
+                                      val feed =
+                                          (viewModel.feedState as? LoadingState.Success)?.response
+                                      val articleBody = articleList
+                                          ?.map { bean -> bean.message.orEmpty().richToString().trim() }
+                                          ?.filter { it.isNotEmpty() }
+                                          ?.joinToString("。")
+                                          .orEmpty()
+                                      val bodyText = if (!articleList.isNullOrEmpty()) {
+                                          articleBody.ifEmpty { feed?.message?.richToString()?.trim().orEmpty() }
+                                      } else {
+                                          feed?.message?.richToString()?.trim().orEmpty()
+                                      }
+                                      val spoken = buildString {
+                                          val who = feed?.username?.trim().orEmpty()
+                                          if (who.isNotEmpty()) append(who).append("，")
+                                          val title = feed?.title?.trim().orEmpty()
+                                          if (title.isNotEmpty()) append(title).append("。")
+                                          append(bodyText)
+                                      }
+                                      if (spoken.isBlank()) {
+                                          context.makeToast("这条帖子没有可朗读的文字")
+                                      } else {
+                                          TtsSpeaker.toggle(context, spoken)
+                                      }
+                                      pillExpanded = false""", """                            if (spokenText.isBlank()) {
+                                          context.makeToast("这条帖子没有可朗读的文字")
+                                      } else {
+                                          // 同一篇：正在读就停；另一篇：打断旧的，改读这一篇
+                                          TtsSpeaker.toggle(context, spokenText, id)
+                                      }
+                                      pillExpanded = false""", "点击朗读改读当前这篇")
+
+          swap(p, """                            text = if (TtsSpeaker.isSpeaking) "停止" else "朗读",""",
+               """                            text = if (TtsSpeaker.isSpeaking && TtsSpeaker.currentKey == id) "停止" else "朗读",""",
+               "按钮文案按当前这篇判断")
+          PY
+
+      - name: 检查改动
+        run: |
+          set -euo pipefail
+          git --no-pager diff --stat
+          grep -n "currentKey\|spokenText" app/src/main/java/com/example/c001apk/compose/util/TtsSpeaker.kt app/src/main/java/com/example/c001apk/compose/ui/feed/FeedScreen.kt | head -20
+
+      - name: 提交并推送
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "没有改动，可能已经全部改过了"
+            exit 0
+          fi
+          git commit -m "朗读：退出帖子后继续，进新帖点朗读改读新帖"
+          git push origin HEAD || {
+            echo "::error::推送失败：Settings → Actions → General → Workflow permissions 改成 Read and write permissions 后重跑"
+            exit 1
+          }
