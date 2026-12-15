@@ -73,7 +73,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -181,11 +180,6 @@ fun FeedScreen(
     val lazyListState = rememberLazyListState()
     var dropdownMenuExpanded by remember { mutableStateOf(false) }
 
-    // 离开这个帖子时停掉朗读，避免声音跟着跑到别的页面
-    DisposableEffect(Unit) {
-        onDispose { TtsSpeaker.stop() }
-    }
-
     // 朗读悬浮球：页面一滑动就出现，停手 1.5 秒后自动收起（拖动期间保持显示）
     var showSpeakPill by remember { mutableStateOf(false) }
     var pillDragging by remember { mutableStateOf(false) }
@@ -277,6 +271,29 @@ fun FeedScreen(
     }
 
     val articleList = remember(key1 = viewModel.feedState) { viewModel.articleList }
+
+    // 当前这篇帖子要朗读的文本：作者，标题。正文。退出帖子后朗读继续，进入新帖子点朗读会改读新的
+    val spokenText = remember(viewModel.feedState, articleList) {
+        val feed = (viewModel.feedState as? LoadingState.Success)?.response
+        // 只读正文，评论不读；长文帖的正文在 articleList 的分段里
+        val articleBody = articleList
+            ?.map { bean -> bean.message.orEmpty().richToString().trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.joinToString("。")
+            .orEmpty()
+        val bodyText = if (!articleList.isNullOrEmpty()) {
+            articleBody.ifEmpty { feed?.message?.richToString()?.trim().orEmpty() }
+        } else {
+            feed?.message?.richToString()?.trim().orEmpty()
+        }
+        buildString {
+            val who = feed?.username?.trim().orEmpty()
+            if (who.isNotEmpty()) append(who).append("，")
+            val title = feed?.title?.trim().orEmpty()
+            if (title.isNotEmpty()) append(title).append("。")
+            append(bodyText)
+        }
+    }
 
     val replyLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
@@ -524,37 +541,18 @@ fun FeedScreen(
                                 pillExpanded = true
                                 return@clickable
                             }
-                            // 只读正文，评论不读；长文帖的正文在 articleList 的分段里
-                            val feed =
-                                (viewModel.feedState as? LoadingState.Success)?.response
-                            val articleBody = articleList
-                                ?.map { bean -> bean.message.orEmpty().richToString().trim() }
-                                ?.filter { it.isNotEmpty() }
-                                ?.joinToString("。")
-                                .orEmpty()
-                            val bodyText = if (!articleList.isNullOrEmpty()) {
-                                articleBody.ifEmpty { feed?.message?.richToString()?.trim().orEmpty() }
-                            } else {
-                                feed?.message?.richToString()?.trim().orEmpty()
-                            }
-                            val spoken = buildString {
-                                val who = feed?.username?.trim().orEmpty()
-                                if (who.isNotEmpty()) append(who).append("，")
-                                val title = feed?.title?.trim().orEmpty()
-                                if (title.isNotEmpty()) append(title).append("。")
-                                append(bodyText)
-                            }
-                            if (spoken.isBlank()) {
+                            if (spokenText.isBlank()) {
                                 context.makeToast("这条帖子没有可朗读的文字")
                             } else {
-                                TtsSpeaker.toggle(context, spoken)
+                                // 同一篇：正在读就停；另一篇：打断旧的，改读这一篇
+                                TtsSpeaker.toggle(context, spokenText, id)
                             }
                             pillExpanded = false
                         }
                 ) {
                     if (pillExpanded || pillDragging) {
                         Text(
-                            text = if (TtsSpeaker.isSpeaking) "停止" else "朗读",
+                            text = if (TtsSpeaker.isSpeaking && TtsSpeaker.currentKey == id) "停止" else "朗读",
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             color = Color.White,
                             style = MaterialTheme.typography.labelLarge,
