@@ -52,6 +52,7 @@ class UserPreferences(
     var themeType: ThemeType = ThemeType.Default,
     var seedColor: String = "",
     var paletteStyle: Int = 0,
+    var nightBackground: Int = 0,
 ) {
 
     fun writeTo(output: OutputStream) {
@@ -96,6 +97,7 @@ class UserPreferences(
         writeVarintField(output, 39, themeType.ordinal)
         writeStringField(output, 40, seedColor)
         writeVarintField(output, 41, paletteStyle)
+        writeVarintField(output, 42, nightBackground)
     }
 
     companion object {
@@ -147,6 +149,7 @@ class UserPreferences(
                     39 -> result.themeType = ThemeType.entries.getOrElse(readVarint(input)) { ThemeType.Default }
                     40 -> result.seedColor = readString(input)
                     41 -> result.paletteStyle = readVarint(input)
+                    42 -> result.nightBackground = readVarint(input)
                     else -> skipField(input, tag)
                 }
             }

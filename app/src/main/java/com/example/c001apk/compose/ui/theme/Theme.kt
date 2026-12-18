@@ -75,44 +75,130 @@ private val IosLightColorScheme = lightColorScheme(
     surfaceContainerLowest = Color(0xFFFFFFFF),
 )
 
-private val IosDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF888888),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF004A99),
-    onPrimaryContainer = Color(0xFFD6E9FF),
-    secondary = Color(0xFF5E5CE6),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF2D2C6B),
-    onSecondaryContainer = Color(0xFFE5E4FF),
-    tertiary = Color(0xFFFF9F0A),
-    onTertiary = Color.Black,
-    tertiaryContainer = Color(0xFF5C3A00),
-    onTertiaryContainer = Color(0xFFFFE8C2),
-    background = Color(0xFF000000),
-    onBackground = Color(0xFFFFFFFF),
-    surface = Color(0xFF1C1C1E),
-    onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF2C2C2E),
-    onSurfaceVariant = Color(0xFFEBEBF5),
-    surfaceTint = Color(0xFF888888),
-    inverseSurface = Color(0xFFF2F2F7),
-    inverseOnSurface = Color(0xFF1C1C1E),
-    inversePrimary = Color(0xFF888888),
-    error = Color(0xFFFF453A),
-    onError = Color.White,
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    outline = Color(0xFF888888),
-    outlineVariant = Color(0xFF48484A),
-    scrim = Color(0xCC000000),
-    surfaceBright = Color(0xFF3A3A3C),
-    surfaceDim = Color(0xFF000000),
-    surfaceContainer = Color(0xFF1C1C1E),
-    surfaceContainerHigh = Color(0xFF2C2C2E),
-    surfaceContainerHighest = Color(0xFF3A3A3C),
-    surfaceContainerLow = Color(0xFF1C1C1E),
-    surfaceContainerLowest = Color(0xFF000000),
+private data class NightPalette(
+    val background: Color,
+    val surface: Color,
+    val surfaceDim: Color,
+    val surfaceBright: Color,
+    val surfaceVariant: Color,
+    val surfaceContainerLowest: Color,
+    val surfaceContainerLow: Color,
+    val surfaceContainer: Color,
+    val surfaceContainerHigh: Color,
+    val surfaceContainerHighest: Color,
 )
+
+/**
+ * 夜间底色选项：
+ * 0 石墨灰（默认，比纯黑柔和）
+ * 1 深空灰
+ * 2 夜蓝
+ * 3 暖棕
+ * 4 纯黑（原版）
+ */
+private fun nightPalette(style: Int): NightPalette = when (style) {
+    1 -> NightPalette(
+        background = Color(0xFF19191C),
+        surface = Color(0xFF242428),
+        surfaceDim = Color(0xFF19191C),
+        surfaceBright = Color(0xFF3D3D42),
+        surfaceVariant = Color(0xFF323237),
+        surfaceContainerLowest = Color(0xFF121215),
+        surfaceContainerLow = Color(0xFF1E1E22),
+        surfaceContainer = Color(0xFF242428),
+        surfaceContainerHigh = Color(0xFF2E2E33),
+        surfaceContainerHighest = Color(0xFF39393F),
+    )
+    2 -> NightPalette(
+        background = Color(0xFF121923),
+        surface = Color(0xFF1C2735),
+        surfaceDim = Color(0xFF121923),
+        surfaceBright = Color(0xFF33465C),
+        surfaceVariant = Color(0xFF2A3A4D),
+        surfaceContainerLowest = Color(0xFF0C131C),
+        surfaceContainerLow = Color(0xFF16202C),
+        surfaceContainer = Color(0xFF1C2735),
+        surfaceContainerHigh = Color(0xFF253345),
+        surfaceContainerHighest = Color(0xFF30415A),
+    )
+    3 -> NightPalette(
+        background = Color(0xFF1B1614),
+        surface = Color(0xFF27211D),
+        surfaceDim = Color(0xFF1B1614),
+        surfaceBright = Color(0xFF453A33),
+        surfaceVariant = Color(0xFF382F29),
+        surfaceContainerLowest = Color(0xFF130F0D),
+        surfaceContainerLow = Color(0xFF201A17),
+        surfaceContainer = Color(0xFF27211D),
+        surfaceContainerHigh = Color(0xFF322A25),
+        surfaceContainerHighest = Color(0xFF3F352F),
+    )
+    4 -> NightPalette(
+        background = Color(0xFF000000),
+        surface = Color(0xFF1C1C1E),
+        surfaceDim = Color(0xFF000000),
+        surfaceBright = Color(0xFF3A3A3C),
+        surfaceVariant = Color(0xFF2C2C2E),
+        surfaceContainerLowest = Color(0xFF000000),
+        surfaceContainerLow = Color(0xFF1C1C1E),
+        surfaceContainer = Color(0xFF1C1C1E),
+        surfaceContainerHigh = Color(0xFF2C2C2E),
+        surfaceContainerHighest = Color(0xFF3A3A3C),
+    )
+    else -> NightPalette(
+        background = Color(0xFF17181C),
+        surface = Color(0xFF22242A),
+        surfaceDim = Color(0xFF17181C),
+        surfaceBright = Color(0xFF3B3E46),
+        surfaceVariant = Color(0xFF30343C),
+        surfaceContainerLowest = Color(0xFF111216),
+        surfaceContainerLow = Color(0xFF1C1E23),
+        surfaceContainer = Color(0xFF22242A),
+        surfaceContainerHigh = Color(0xFF2B2E36),
+        surfaceContainerHighest = Color(0xFF363A43),
+    )
+}
+
+private fun iosDarkColorScheme(nightBackground: Int) = nightPalette(nightBackground).let { p ->
+    darkColorScheme(
+        primary = Color(0xFF888888),
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFF004A99),
+        onPrimaryContainer = Color(0xFFD6E9FF),
+        secondary = Color(0xFF5E5CE6),
+        onSecondary = Color.White,
+        secondaryContainer = Color(0xFF2D2C6B),
+        onSecondaryContainer = Color(0xFFE5E4FF),
+        tertiary = Color(0xFFFF9F0A),
+        onTertiary = Color.Black,
+        tertiaryContainer = Color(0xFF5C3A00),
+        onTertiaryContainer = Color(0xFFFFE8C2),
+        background = p.background,
+        onBackground = Color(0xFFFFFFFF),
+        surface = p.surface,
+        onSurface = Color(0xFFFFFFFF),
+        surfaceVariant = p.surfaceVariant,
+        onSurfaceVariant = Color(0xFFEBEBF5),
+        surfaceTint = Color(0xFF888888),
+        inverseSurface = Color(0xFFF2F2F7),
+        inverseOnSurface = Color(0xFF1C1C1E),
+        inversePrimary = Color(0xFF888888),
+        error = Color(0xFFFF453A),
+        onError = Color.White,
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFDAD6),
+        outline = Color(0xFF888888),
+        outlineVariant = Color(0xFF48484A),
+        scrim = Color(0xCC000000),
+        surfaceBright = p.surfaceBright,
+        surfaceDim = p.surfaceDim,
+        surfaceContainer = p.surfaceContainer,
+        surfaceContainerHigh = p.surfaceContainerHigh,
+        surfaceContainerHighest = p.surfaceContainerHighest,
+        surfaceContainerLow = p.surfaceContainerLow,
+        surfaceContainerLowest = p.surfaceContainerLowest,
+    )
+}
 
 /** iOS-like rounded geometry used by cards, sheets, buttons and the glass bar. */
 val IosShapes = Shapes(
@@ -130,6 +216,7 @@ fun C001apkComposeTheme(
     seedColor: String? = null,
     materialYou: Boolean = true,
     pureBlack: Boolean = false,
+    nightBackground: Int = 0,
     paletteStyle: Int = 0,
     fontScale: Float = 1.00f,
     contentScale: Float = 1.00f,
@@ -148,7 +235,7 @@ fun C001apkComposeTheme(
     @Suppress("UNUSED_EXPRESSION")
     paletteStyle
 
-    val colorScheme = if (darkTheme) IosDarkColorScheme else IosLightColorScheme
+    val colorScheme = if (darkTheme) iosDarkColorScheme(nightBackground) else IosLightColorScheme
 
     // 全局自定义字体：设置了本地字体则用它重建 Typography，否则用系统默认
     val fontPath = FontManager.currentPath

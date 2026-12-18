@@ -72,6 +72,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setNightBackground(value: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.setNightBackground(value)
+        }
+    }
+
     fun setFontScale(value: Float) {
         viewModelScope.launch {
             userPreferencesRepository.setFontScale(value)

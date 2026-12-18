@@ -53,6 +53,7 @@ data class UserPreferencesCompat(
     val themeType: ThemeType,
     val seedColor: String,
     val paletteStyle: Int,
+    val nightBackground: Int,
 ) {
     constructor(original: UserPreferences) : this(
         themeMode = original.themeMode,
@@ -96,6 +97,7 @@ data class UserPreferencesCompat(
         themeType = original.themeType,
         seedColor = original.seedColor,
         paletteStyle = original.paletteStyle,
+        nightBackground = original.nightBackground,
     )
 
     @Composable
@@ -147,6 +149,7 @@ data class UserPreferencesCompat(
         themeType = themeType,
         seedColor = seedColor,
         paletteStyle = paletteStyle,
+        nightBackground = nightBackground,
     )
 
     companion object {
@@ -192,6 +195,7 @@ data class UserPreferencesCompat(
             themeType = ThemeType.Default,
             seedColor = EMPTY_STRING,
             paletteStyle = 0,
+            nightBackground = 0,
         )
     }
 }

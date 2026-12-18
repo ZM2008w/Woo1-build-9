@@ -118,4 +118,6 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setPaletteStyle(value: Int) = userPreferencesDataSource.setPaletteStyle(value)
 
+    suspend fun setNightBackground(value: Int) = userPreferencesDataSource.setNightBackground(value)
+
 }

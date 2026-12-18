@@ -204,4 +204,8 @@ class UserPreferencesDataSource @Inject constructor(
         userPreferences.updateData { it.copy(paletteStyle = value) }
     }
 
+    suspend fun setNightBackground(value: Int) = withContext(Dispatchers.IO) {
+        userPreferences.updateData { it.copy(nightBackground = value) }
+    }
+
 }
