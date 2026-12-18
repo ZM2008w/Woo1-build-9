@@ -95,6 +95,9 @@ private data class NightPalette(
  * 2 夜蓝
  * 3 暖棕
  * 4 纯黑（原版）
+ * 5 砖红（#7A3838）
+ * 6 烟粉（#906565）
+ * 7 豆沙粉（#9B6666）
  */
 private fun nightPalette(style: Int): NightPalette = when (style) {
     1 -> NightPalette(
@@ -144,6 +147,42 @@ private fun nightPalette(style: Int): NightPalette = when (style) {
         surfaceContainer = Color(0xFF1C1C1E),
         surfaceContainerHigh = Color(0xFF2C2C2E),
         surfaceContainerHighest = Color(0xFF3A3A3C),
+    )
+    5 -> NightPalette(
+        background = Color(0xFF7A3838),
+        surface = Color(0xFF8C4646),
+        surfaceDim = Color(0xFF7A3838),
+        surfaceBright = Color(0xFFA85C5C),
+        surfaceVariant = Color(0xFF9A5252),
+        surfaceContainerLowest = Color(0xFF6B2F2F),
+        surfaceContainerLow = Color(0xFF833F3F),
+        surfaceContainer = Color(0xFF8C4646),
+        surfaceContainerHigh = Color(0xFF9C5252),
+        surfaceContainerHighest = Color(0xFFAC6262),
+    )
+    6 -> NightPalette(
+        background = Color(0xFF906565),
+        surface = Color(0xFFA07474),
+        surfaceDim = Color(0xFF906565),
+        surfaceBright = Color(0xFFBA8C8C),
+        surfaceVariant = Color(0xFFAC8080),
+        surfaceContainerLowest = Color(0xFF825858),
+        surfaceContainerLow = Color(0xFF996C6C),
+        surfaceContainer = Color(0xFFA07474),
+        surfaceContainerHigh = Color(0xFFB08282),
+        surfaceContainerHighest = Color(0xFFC09090),
+    )
+    7 -> NightPalette(
+        background = Color(0xFF9B6666),
+        surface = Color(0xFFAB7777),
+        surfaceDim = Color(0xFF9B6666),
+        surfaceBright = Color(0xFFC29090),
+        surfaceVariant = Color(0xFFB68282),
+        surfaceContainerLowest = Color(0xFF8C5A5A),
+        surfaceContainerLow = Color(0xFFA36F6F),
+        surfaceContainer = Color(0xFFAB7777),
+        surfaceContainerHigh = Color(0xFFBA8585),
+        surfaceContainerHighest = Color(0xFFCA9898),
     )
     else -> NightPalette(
         background = Color(0xFF17181C),

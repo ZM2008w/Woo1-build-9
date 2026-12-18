@@ -203,7 +203,10 @@ fun SettingsScreen(
     val imageQualityList by lazy { listOf("网络自适应", "原图", "普清") }
     val themeList by lazy { listOf("跟随系统", "总是开启", "总是关闭") }
     val nightBackgroundList by lazy {
-        listOf("石墨灰（默认）", "深空灰", "夜蓝", "暖棕", "纯黑（原版）")
+        listOf(
+            "石墨灰（默认）", "深空灰", "夜蓝", "暖棕", "纯黑（原版）",
+            "砖红 #7A3838", "烟粉 #906565", "豆沙粉 #9B6666"
+        )
     }
     val followList by lazy { listOf("全部", "好友", "话题", "数码", "应用") }
 
