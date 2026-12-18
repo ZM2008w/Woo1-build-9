@@ -1,0 +1,131 @@
+# 在已有夜间底色选项基础上，再增加 3 个颜色：
+# 砖红 #7A3838、烟粉 #906565、豆沙粉 #9B6666
+# 手动触发一次后自动提交到当前分支，之后去 Actions → Build APK 重新出包
+name: 应用夜间底色新增色值
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    name: 应用新增夜间底色补丁
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 应用补丁
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/night-bg-colors.patch <<'PATCH_EOF'
+          diff --git a/app/src/main/java/com/example/c001apk/compose/ui/settings/SettingsScreen.kt b/app/src/main/java/com/example/c001apk/compose/ui/settings/SettingsScreen.kt
+          index a121182..a91e670 100644
+          --- a/app/src/main/java/com/example/c001apk/compose/ui/settings/SettingsScreen.kt
+          +++ b/app/src/main/java/com/example/c001apk/compose/ui/settings/SettingsScreen.kt
+          @@ -203,7 +203,10 @@ fun SettingsScreen(
+               val imageQualityList by lazy { listOf("网络自适应", "原图", "普清") }
+               val themeList by lazy { listOf("跟随系统", "总是开启", "总是关闭") }
+               val nightBackgroundList by lazy {
+          -        listOf("石墨灰（默认）", "深空灰", "夜蓝", "暖棕", "纯黑（原版）")
+          +        listOf(
+          +            "石墨灰（默认）", "深空灰", "夜蓝", "暖棕", "纯黑（原版）",
+          +            "砖红 #7A3838", "烟粉 #906565", "豆沙粉 #9B6666"
+          +        )
+               }
+               val followList by lazy { listOf("全部", "好友", "话题", "数码", "应用") }
+           
+          diff --git a/app/src/main/java/com/example/c001apk/compose/ui/theme/Theme.kt b/app/src/main/java/com/example/c001apk/compose/ui/theme/Theme.kt
+          index 8e06693..859a47e 100644
+          --- a/app/src/main/java/com/example/c001apk/compose/ui/theme/Theme.kt
+          +++ b/app/src/main/java/com/example/c001apk/compose/ui/theme/Theme.kt
+          @@ -95,6 +95,9 @@ private data class NightPalette(
+            * 2 夜蓝
+            * 3 暖棕
+            * 4 纯黑（原版）
+          + * 5 砖红（#7A3838）
+          + * 6 烟粉（#906565）
+          + * 7 豆沙粉（#9B6666）
+            */
+           private fun nightPalette(style: Int): NightPalette = when (style) {
+               1 -> NightPalette(
+          @@ -145,6 +148,42 @@ private fun nightPalette(style: Int): NightPalette = when (style) {
+                   surfaceContainerHigh = Color(0xFF2C2C2E),
+                   surfaceContainerHighest = Color(0xFF3A3A3C),
+               )
+          +    5 -> NightPalette(
+          +        background = Color(0xFF7A3838),
+          +        surface = Color(0xFF8C4646),
+          +        surfaceDim = Color(0xFF7A3838),
+          +        surfaceBright = Color(0xFFA85C5C),
+          +        surfaceVariant = Color(0xFF9A5252),
+          +        surfaceContainerLowest = Color(0xFF6B2F2F),
+          +        surfaceContainerLow = Color(0xFF833F3F),
+          +        surfaceContainer = Color(0xFF8C4646),
+          +        surfaceContainerHigh = Color(0xFF9C5252),
+          +        surfaceContainerHighest = Color(0xFFAC6262),
+          +    )
+          +    6 -> NightPalette(
+          +        background = Color(0xFF906565),
+          +        surface = Color(0xFFA07474),
+          +        surfaceDim = Color(0xFF906565),
+          +        surfaceBright = Color(0xFFBA8C8C),
+          +        surfaceVariant = Color(0xFFAC8080),
+          +        surfaceContainerLowest = Color(0xFF825858),
+          +        surfaceContainerLow = Color(0xFF996C6C),
+          +        surfaceContainer = Color(0xFFA07474),
+          +        surfaceContainerHigh = Color(0xFFB08282),
+          +        surfaceContainerHighest = Color(0xFFC09090),
+          +    )
+          +    7 -> NightPalette(
+          +        background = Color(0xFF9B6666),
+          +        surface = Color(0xFFAB7777),
+          +        surfaceDim = Color(0xFF9B6666),
+          +        surfaceBright = Color(0xFFC29090),
+          +        surfaceVariant = Color(0xFFB68282),
+          +        surfaceContainerLowest = Color(0xFF8C5A5A),
+          +        surfaceContainerLow = Color(0xFFA36F6F),
+          +        surfaceContainer = Color(0xFFAB7777),
+          +        surfaceContainerHigh = Color(0xFFBA8585),
+          +        surfaceContainerHighest = Color(0xFFCA9898),
+          +    )
+               else -> NightPalette(
+                   background = Color(0xFF17181C),
+                   surface = Color(0xFF22242A),
+          PATCH_EOF
+
+          if git apply --reverse --check /tmp/night-bg-colors.patch >/dev/null 2>&1; then
+            echo "补丁已经应用过，跳过"
+            exit 0
+          fi
+
+          git apply --check /tmp/night-bg-colors.patch
+          git apply /tmp/night-bg-colors.patch
+
+      - name: 检查改动
+        shell: bash
+        run: |
+          set -euo pipefail
+          git --no-pager diff --stat
+
+      - name: 提交并推送
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "没有改动，可能已经改过了"
+            exit 0
+          fi
+          git commit -m "夜间底色：新增砖红、烟粉、豆沙粉"
+          git push origin HEAD || {
+            echo "::error::推送失败：Settings → Actions → General → Workflow permissions 改成 Read and write permissions 后重跑"
+            exit 1
+          }
