@@ -1,0 +1,111 @@
+name: Apply V3 Signature
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Apply V3 signature patch
+        shell: bash
+        run: |
+          if grep -q "getTokenV3" app/src/main/java/com/example/c001apk/compose/util/TokenDeviceUtils.kt; then
+            echo "V3 签名补丁已经应用过，跳过"
+            exit 0
+          fi
+          git apply <<'V3PATCH'
+          diff --git a/app/src/main/java/com/example/c001apk/compose/util/AddCookiesInterceptor.kt b/app/src/main/java/com/example/c001apk/compose/util/AddCookiesInterceptor.kt
+          index f6d20c7..da19792 100644
+          --- a/app/src/main/java/com/example/c001apk/compose/util/AddCookiesInterceptor.kt
+          +++ b/app/src/main/java/com/example/c001apk/compose/util/AddCookiesInterceptor.kt
+          @@ -7,7 +7,7 @@ import com.example.c001apk.compose.constant.Constants.LOCALE
+           import com.example.c001apk.compose.constant.Constants.MODE
+           import com.example.c001apk.compose.constant.Constants.REQUEST_WITH
+           import com.example.c001apk.compose.util.CookieUtil.SESSID
+          -import com.example.c001apk.compose.util.TokenDeviceUtils.getTokenV2
+          +import com.example.c001apk.compose.util.TokenDeviceUtils.getTokenV3
+           import okhttp3.Interceptor
+           import okhttp3.Request
+           import okhttp3.Response
+          @@ -22,7 +22,7 @@ object AddCookiesInterceptor : Interceptor {
+               override fun intercept(chain: Interceptor.Chain): Response {
+                   val builder: Request.Builder = chain.request().newBuilder()
+                   val deviceCode = CookieUtil.xAppDevice
+          -        val token = deviceCode.getTokenV2()
+          +        val token = deviceCode.getTokenV3(CookieUtil.versionCode.toIntOrNull() ?: 2612081)
+                   builder.apply {
+                       addHeader("User-Agent", CookieUtil.userAgent)
+                       addHeader("X-Requested-With", REQUEST_WITH)
+          diff --git a/app/src/main/java/com/example/c001apk/compose/util/TokenDeviceUtils.kt b/app/src/main/java/com/example/c001apk/compose/util/TokenDeviceUtils.kt
+          index 9adfa0b..25995bd 100644
+          --- a/app/src/main/java/com/example/c001apk/compose/util/TokenDeviceUtils.kt
+          +++ b/app/src/main/java/com/example/c001apk/compose/util/TokenDeviceUtils.kt
+          @@ -46,4 +46,45 @@ object TokenDeviceUtils {
+                   return "v2${bcryptResult.replaceRange(0, 3, "$2y").getBase64()}"
+               }
+           
+          -}
+          \ No newline at end of file
+          +    /** v3 协议查找表（来自 coolapk-desktop / c001apk flutter，BASE64 编码的 blob） */
+          +    private const val TOKEN_V3_BLOB =
+          +        "VFRCVU9GUXNRMEVsTFVNa1dERWpRU0VzVXlFbUxETkFVeTFEUEZZdUl5MGlNVU01SXpCVUpGY3RNeWtoTVVRMUpTMURPU1V4TXpoUUxWTXdWMDBzSXloU01UUXNXVEZEUkZFd1EwUlZNU1FrVVMwaktTTXRKRGhZTFZRa1VqRXpLU1FzTTBCVkxUUXdVaTAwTlNNc00yQlhMVk1sSkMxRE5GbE5MQ1EwV1RFekxTUXhRMEVoTEVNbElqRXpLRmN3TXowbExpTkVWekVqUFNZdU5Ea2tMRk13Vml4VEtGa3RRemhYTEZNc1dDNGpMU1l0VTJCVFRUQTBMRkV1TXpoVExqTWhJakZETUZNc0kwQlZMQ1FrVUN3ekpTSXNJekJTTUVNOFVDeEVMU0l0STJCUUxVUW9VeTBqTEZNc0l5VWtNRlF3VmswdFJDeFlNVE1sSkM0ME5TRXdVMFJRTEZNaElpMGtOU013VTJCUUxqTmdVeXdqT0ZFc05DeFRMRU13V0N4VUxTRXRJeVJUTEROQkl5MDBKRlpOTVVNc1VEQkVKRmd0TkMwa0xEUWtXQzFETUZNeFJDa2pMVk0wVml4VE1GZ3hJeTBtTFZNeEpTMHpKRlF4TTJCUUxTUTRXVEJETUZNdUkwVWhUU3d6UEZndFJEQlJNRE5FVVMwak9GWXVKRGtsTVNRMFV6QXpOU013UkRra01UTWtWU3hVTUZRdFJDeFlNVE5GSXl4RUxGWXNJelVoTGlRMFYwMHhOQ3hWTENNMFZ5NHpKRlV4TkN4VExGUTRWeTRqWUZZeEpEVWpMVU13VXpGRFBGSXNNMEVsTERNc1ZEQTBPU011TkNrbUxFUWtWaXhFTVNKTkxUTW9VaXd6TEZjdFUwUlFMaVF3VlRGREpTVXdVeWtqTVVNaEl5MHpJU1VzSTBFak1UTXdVUzFVTkZjeFJERWxMVVF0SlM0a05GSXNJemhaVFRCVFlGRXdReVJZTFNNbElTNDBMRmdzVkRSWkxVUW9XVEJEUUZZdFJDeFdMak5FVkRCRE1Ga3RORFVsTEZRNFZTMVVKRmd3TXpSV0xEUTRVVTB3UXkwbUxVUTRXUzFUTVNNc1V5VWlNVU5BVVN4VUxGWXVJMFJVTGlNc1dERkVMRk14STJCUUxWTTBXUzRrT0Zjd00wUlhMVk1vV0MwaktGRXhMQ00wVml4VE5GQXRSRFJXTFVRbEpDMVRKRkF3TkN4Z1lB"
+          +
+          +    private val authBlob: ByteArray by lazy {
+          +        android.util.Base64.decode(TOKEN_V3_BLOB, android.util.Base64.DEFAULT)
+          +    }
+          +
+          +    private const val V3_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+          +
+          +    /**
+          +     * v3 签名：服务端当前强制要求的请求签名。
+          +     * 每次请求现场生成，appCode 用当前版本号（versionCode）。
+          +     */
+          +    fun String.getTokenV3(appCode: Int): String {
+          +        val now = System.currentTimeMillis() / 1000
+          +        for (offset in 0..15) {
+          +            val time = now + offset
+          +            val index = (((time + appCode) % 100) * 4 + 0x80).toInt()
+          +            if (index < 0 || index + 0x80 > authBlob.size) continue
+          +            val segmentB64 = String(authBlob, index, 0x80, StandardCharsets.US_ASCII)
+          +            val segment = try {
+          +                String(android.util.Base64.decode(segmentB64, android.util.Base64.DEFAULT), StandardCharsets.UTF_8)
+          +            } catch (e: Exception) {
+          +                continue
+          +            }
+          +            val plain = "${Constants.APP_ID}&$segment&${this.getMD5()}&$time&$appCode"
+          +            val password = Base64.encodeToString(plain.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP).getMD5()
+          +            val src = "${java.lang.Long.toHexString(time)}/${plain.getMD5()}".getBase64()
+          +            if (src.length < 23) continue
+          +            val source = src.substring(0, 22)
+          +            val lastIdx = V3_ALPHABET.indexOf(source[21])
+          +            if (lastIdx < 0) continue
+          +            val salt = source.substring(0, 21) + V3_ALPHABET[(lastIdx - 5 + 64) % 64]
+          +            if (!Regex("^[./A-Za-z0-9]{22}$").matches(salt)) continue
+          +            val hash = BCrypt.hashpw(password, "\$2a\$04\$$salt")
+          +            return "v3${hash.replaceRange(0, 3, "$2y").getBase64()}"
+          +        }
+          +        throw IllegalStateException("无法生成请求签名，请检查系统时间")
+          +    }
+          +
+          +}
+          V3PATCH
+
+      - name: Commit and push
+        shell: bash
+        run: |
+          if git diff --quiet; then
+            echo "没有需要提交的改动"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/java/com/example/c001apk/compose/util/TokenDeviceUtils.kt app/src/main/java/com/example/c001apk/compose/util/AddCookiesInterceptor.kt
+          git commit -m "修复酷安 V3 请求签名"
+          git push
